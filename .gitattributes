@@ -1,0 +1,5 @@
+# The built page must be byte-identical on every system, or its fingerprint will not match.
+cipherbox.html -text
+cipherbox.html.sha256 -text
+src/vendor/* -text
+src/wordlist.txt -text
