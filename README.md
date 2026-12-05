@@ -4,18 +4,24 @@
 
 Lock files and folders with a password, in your browser, offline.
 
+![Your files and a password go in, one locked file comes out, and nothing leaves this computer](docs/overview.svg)
+
 CipherBox is **one file**: `cipherbox.html`. There is nothing to install. The page cannot connect to the internet, so your files and your password never leave your computer.
 
-![CipherBox, dark mode](docs/encrypt-dark.png)
+![CipherBox in dark mode with three files chosen and a generated password, ready to encrypt](docs/encrypt-dark.png)
 
-![CipherBox, light mode](docs/encrypt-light.png)
+![CipherBox in light mode after encrypting, with the Save file button](docs/encrypt-light.png)
 
 ## How to use it
 
 1. Download `cipherbox.html` (or download this whole project as a ZIP and unpack it).
 2. Double-click `cipherbox.html`. It opens in your browser.
-3. **To lock:** drop files or a folder on the page, choose a password, press **Encrypt**. You get one file ending in `.cbox`.
-4. **To unlock:** open the **Decrypt** tab, choose the `.cbox` file, type the password, press **Decrypt**.
+3. **To lock:** drop files or a folder on the page, choose a password, press **Encrypt**, then **Save file**. You get one file ending in `.cbox`. With several files you can choose **Separate files** to get a separate `.cbox` for each file instead, and save those one at a time or all together as a ZIP.
+4. **To unlock:** open the **Decrypt** tab, choose the `.cbox` file, type the password, press **Decrypt**, then **Save**. If there are several files, you can save them all as one ZIP or save single files from the list.
+
+A password the page rates as weak is allowed only after you tick a box saying you accept the risk. **Make one for me** gives you six random words instead.
+
+Nothing is saved until you press a Save button. The one exception is a result bigger than 256 MB in Chrome or Edge: it cannot wait in memory, so the page asks where to save it before it starts.
 
 Your original files are never changed or deleted.
 
@@ -74,6 +80,10 @@ node tests/roundtrip.js               # format tests, cross-checked against decr
 npm install --no-save playwright-core
 node tests/browser.js                 # the page itself, opened from disk in Chrome
 ```
+
+## About
+
+The page has an **About CipherBox** section at the bottom. Open it for the technical details: what the tool is, why it is useful, when to use it and when not to, how it works, and its limits.
 
 ## Credits
 

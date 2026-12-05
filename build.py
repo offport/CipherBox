@@ -21,6 +21,7 @@ def main():
     html = read("index.template.html")
     parts = {
         "STYLE": read("style.css"),
+        "FIGURE": (ROOT / "docs" / "overview.svg").read_text(encoding="utf-8").replace(' xmlns="http://www.w3.org/2000/svg"', "").strip(),
         "ARGON2": read("vendor/argon2.umd.min.js"),
         "CORE": read("core.js"),
         "WORDS": read("wordlist.txt").strip(),

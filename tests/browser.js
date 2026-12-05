@@ -73,9 +73,14 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW + "x");
   assert.equal(await page.isDisabled("#enc-go"), true, "mismatched passwords must block Encrypt");
   await page.fill("#enc-pw2", PW);
-  const box = await save(page, () => page.click("#enc-go"));
-  assert.equal(box.name, "Trip.cbox");
+  const noAuto = []; page.on("download", (d) => noAuto.push(d.suggestedFilename()));
+  await page.click("#enc-go");
   await page.waitForSelector("#enc-msg.ok");
+  await page.waitForTimeout(400);
+  assert.deepEqual(noAuto, [], "nothing may download before Save is pressed");
+  assert.equal(await page.isVisible("#enc-save"), true);
+  const box = await save(page, () => page.click("#enc-save"));
+  assert.equal(box.name, "Trip.cbox");
   assert.ok(!(await page.textContent("#enc-msg")).includes("standard one"), "Argon2id should have been used");
   assert.equal(fs.readFileSync(box.p).subarray(0, 10).toString("latin1"), "CIPHRBOX\x01\x02");
   python(box.p, path.join(tmp, "py1"));
@@ -90,12 +95,24 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   await page.waitForSelector("#dec-msg.err");
   assert.match(await page.textContent("#dec-msg"), /Wrong password/);
   await page.fill("#dec-pw", PW);
-  const zip = await save(page, () => page.click("#dec-go"));
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.ok");
+  await page.waitForTimeout(400);
+  assert.deepEqual(noAuto, ["Trip.cbox"], "nothing may download before Save is pressed");
+  assert.equal(await page.textContent("#dec-save"), "Save as .zip");
+  assert.equal(await page.isHidden("#dec-save-folder"), true, "limited mode cannot save to a folder");
+  const zip = await save(page, () => page.click("#dec-save"));
   assert.equal(zip.name, "Trip.zip");
+  assert.equal(await page.locator("#dec-files .item").count(), 3, "one row per decrypted file");
+  const one = await save(page, () => page.click('#dec-files button[aria-label="Save Trip/notes.txt"]'));
+  assert.equal(one.name, "notes.txt");
+  assert.ok(fs.readFileSync(one.p).equals(files["Trip/notes.txt"]));
+  const two = await save(page, () => page.click('#dec-files button[aria-label="Save Trip/day 1/photo.bin"]'));
+  assert.ok(fs.readFileSync(two.p).equals(files["Trip/day 1/photo.bin"]));
   const unz = path.join(tmp, "unz");
   execFileSync("python", ["-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;z.extractall(sys.argv[2])", zip.p, unz]);
   for (const [p, d] of Object.entries(files)) assert.ok(fs.readFileSync(path.join(unz, ...p.split("/"))).equals(d), p);
-  console.log("ok  limited mode: wrong password refused; right password gives a valid zip with identical contents");
+  console.log("ok  limited mode: wrong password refused; right password gives a valid zip with identical contents, and single files save one at a time");
 
   /* 3. limited mode: one file in, one file back */
   await page.click("#tab-enc");
@@ -104,19 +121,77 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   const gen = await page.inputValue("#enc-pw");
   assert.equal(gen.split("-").length, 6);
   assert.equal(await page.inputValue("#enc-pw2"), gen);
-  const box1 = await save(page, () => page.click("#enc-go"));
-  assert.equal(box1.name, "letter.txt.cbox");
+  await page.click("#enc-go");
   await page.waitForSelector("#enc-msg.ok");
+  const box1 = await save(page, () => page.click("#enc-save"));
+  assert.equal(box1.name, "letter.txt.cbox");
   await page.click("#tab-dec");
   await page.setInputFiles("#dec-file", box1.p);
   await page.fill("#dec-pw", gen);
-  const back = await save(page, () => page.click("#dec-go"));
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.ok");
+  assert.equal(await page.textContent("#dec-save"), "Save file");
+  assert.equal(await page.isHidden("#dec-files"), true, "a single file needs no list");
+  const back = await save(page, () => page.click("#dec-save"));
   assert.equal(back.name, "letter.txt");
   assert.equal(fs.readFileSync(back.p, "utf8"), "one file only");
   console.log("ok  limited mode: generated six-word password, single file round trip");
 
-  /* 4. full mode with stand-in dialogs: streamed save, folder restore, clean-up on a damaged file */
-  page = await open(STUB_DIALOGS);
+  /* 3b. a weak password blocks Encrypt until the risk is acknowledged; changing it clears the tick */
+  await page.click("#tab-enc");
+  await page.setInputFiles("#enc-files", single);
+  assert.equal(await page.isHidden("#enc-ack-row"), true, "no tick box before a password is typed");
+  for (const weak of ["abc", "password1"]) {
+    await page.fill("#enc-pw", weak); await page.fill("#enc-pw2", weak);
+    assert.equal(await page.isVisible("#enc-ack-row"), true);
+    assert.equal(await page.isChecked("#enc-ack"), false, "a changed password must clear the tick");
+    assert.equal(await page.isDisabled("#enc-go"), true, "a weak password must block Encrypt until acknowledged");
+    await page.check("#enc-ack");
+    assert.equal(await page.isDisabled("#enc-go"), false);
+  }
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  assert.equal(await page.isHidden("#enc-ack-row"), true, "a strong password needs no tick");
+  assert.equal(await page.isDisabled("#enc-go"), false);
+  await page.fill("#enc-pw", "abc"); await page.fill("#enc-pw2", "abc");
+  await page.check("#enc-ack");
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  const boxW = await save(page, () => page.click("#enc-save"));
+  python(boxW.p, path.join(tmp, "pyw"), "abc");
+  assert.equal(fs.readFileSync(path.join(tmp, "pyw", "letter.txt"), "utf8"), "one file only");
+  assert.equal(await page.isHidden("#enc-ack-row"), true);
+  assert.equal(await page.isChecked("#enc-ack"), false, "the tick must not carry over to the next encryption");
+  console.log("ok  weak password: blocked until acknowledged, tick resets, acknowledged file opens with decrypt.py");
+
+  /* 3c. a separate locked file for each file: per-file Save buttons and one zip of them all */
+  await page.click("#tab-enc");
+  assert.equal(await page.isHidden("#enc-each-row"), true, "no choice to offer with nothing chosen");
+  await page.setInputFiles("#enc-folder", path.join(src, "Trip"));
+  assert.equal(await page.isChecked("#enc-one"), true, "one file is the default");
+  await page.check("#enc-each");
+  assert.equal(await page.isChecked("#enc-one"), false);
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  assert.equal(await page.textContent("#enc-save"), "Save all as .zip");
+  assert.equal(await page.locator("#enc-out .item").count(), 3, "one row per locked file");
+  const eachOne = await save(page, () => page.click('#enc-out button[aria-label="Save Trip/notes.txt.cbox"]'));
+  assert.equal(eachOne.name, "notes.txt.cbox");
+  python(eachOne.p, path.join(tmp, "pye1"));
+  assert.ok(fs.readFileSync(path.join(tmp, "pye1", "notes.txt")).equals(files["Trip/notes.txt"]));
+  const eachZip = await save(page, () => page.click("#enc-save"));
+  assert.equal(eachZip.name, "locked files.zip");
+  const unzE = path.join(tmp, "unzE");
+  execFileSync("python", ["-c", "import sys,zipfile;z=zipfile.ZipFile(sys.argv[1]);assert z.testzip() is None;z.extractall(sys.argv[2])", eachZip.p, unzE]);
+  for (const [p, d] of Object.entries(files)) {
+    const out = path.join(tmp, "pye-" + p.replace(/\W/g, "_"));
+    python(path.join(unzE, ...p.split("/")) + ".cbox", out);
+    assert.ok(fs.readFileSync(path.join(out, p.split("/").pop())).equals(d), p);
+  }
+  console.log("ok  separate locked files: each saves on its own and opens with decrypt.py; the zip holds all of them");
+
+  /* 4. full mode with stand-in dialogs, big-result path (hold limit set to 0): streamed save, folder restore, clean-up on a damaged file */
+  page = await open(`window.__cbHoldLimit = 0; (${STUB_DIALOGS})();`);
   assert.equal(await page.textContent("#cap"), "Full mode");
   await page.setInputFiles("#enc-folder", path.join(src, "Trip"));
   await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
@@ -143,6 +218,46 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   await page.waitForSelector("#dec-msg.err");
   assert.deepEqual(await page.evaluate(() => [window.__removed, Object.keys(window.__saved).includes("bad (decrypted)")]), [["bad (decrypted)"], false]);
   console.log("ok  full mode (stand-in dialogs): streamed encrypt, folder restore, damaged file leaves nothing behind");
+
+  /* 4b. same big-result path, separate locked files: written into a new folder, nothing held */
+  await page.click("#tab-enc");
+  await page.setInputFiles("#enc-folder", path.join(src, "Trip"));
+  await page.check("#enc-each");
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  assert.equal(await page.isHidden("#enc-result"), true);
+  const lockedTree = await page.evaluate(() => window.__saved["CipherBox locked files"]);
+  assert.deepEqual(Object.keys(lockedTree.Trip).sort(), ["day 1", "notes.txt.cbox"]);
+  const lp = path.join(tmp, "photo.bin.cbox"); fs.writeFileSync(lp, Buffer.from(lockedTree.Trip["day 1"]["photo.bin.cbox"]));
+  python(lp, path.join(tmp, "py4b"));
+  assert.ok(fs.readFileSync(path.join(tmp, "py4b", "photo.bin")).equals(files["Trip/day 1/photo.bin"]));
+  console.log("ok  full mode (stand-in dialogs): separate locked files written into a new folder");
+
+  /* 5. full mode, normal-size result: held until Save; a folder can be saved as a folder or as a zip */
+  page = await open(STUB_DIALOGS);
+  await page.setInputFiles("#enc-folder", path.join(src, "Trip"));
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.__saved)), [], "no save dialog before Save is pressed");
+  const box5 = await save(page, () => page.click("#enc-save"));
+  assert.equal(box5.name, "Trip.cbox");
+  await page.click("#tab-dec");
+  await page.setInputFiles("#dec-file", box5.p);
+  await page.fill("#dec-pw", PW);
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.ok");
+  assert.deepEqual(await page.evaluate(() => Object.keys(window.__saved)), [], "nothing written before a Save button is pressed");
+  await page.click("#dec-save-folder");
+  await page.waitForFunction(() => /Saved into the new folder/.test(document.getElementById("dec-msg").textContent));
+  const tree5 = await page.evaluate(() => window.__saved["Trip (decrypted)"]);
+  assert.ok(Buffer.from(tree5.Trip["notes.txt"]).equals(files["Trip/notes.txt"]));
+  assert.ok(Buffer.from(tree5.Trip["day 1"]["photo.bin"]).equals(files["Trip/day 1/photo.bin"]));
+  assert.equal(tree5.Trip["day 1"]["empty.txt"].length, 0);
+  const zip5 = await save(page, () => page.click("#dec-save"));
+  assert.equal(zip5.name, "Trip.zip");
+  console.log("ok  full mode, normal size: nothing saved until Save; folder restore and zip both work from the held result");
 
   assert.deepEqual(problems, [], "console errors, policy violations or network requests");
   console.log("ok  no console errors, no blocked scripts, no network requests\nALL PASSED");
