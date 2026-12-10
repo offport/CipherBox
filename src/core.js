@@ -1,4 +1,4 @@
-/* CipherBox core: the file format. No DOM in here, so the same code runs in
+/* Cipher Box core: the file format. No DOM in here, so the same code runs in
    the page and in the Node tests. See FORMAT.md for the byte layout. */
 const CipherBoxCore = (() => {
   "use strict";
@@ -224,10 +224,10 @@ const CipherBoxCore = (() => {
 
   /* Reads and checks the header. Returns keys, or throws "wrong-password". */
   async function open(blob, password, opts = {}) {
-    if (blob.size < HEADER_LEN + MAC_LEN + TAG_LEN) fail("not-cipherbox", "This is not a CipherBox file.");
+    if (blob.size < HEADER_LEN + MAC_LEN + TAG_LEN) fail("not-cipherbox", "This is not a Cipher Box file.");
     const head = new Uint8Array(await blob.slice(0, HEADER_LEN + MAC_LEN).arrayBuffer());
-    for (let i = 0; i < 8; i++) if (head[i] !== MAGIC[i]) fail("not-cipherbox", "This is not a CipherBox file.");
-    if (head[8] !== VERSION) fail("version", "This file was made by a newer CipherBox. Get the latest version to open it.");
+    for (let i = 0; i < 8; i++) if (head[i] !== MAGIC[i]) fail("not-cipherbox", "This is not a Cipher Box file.");
+    if (head[8] !== VERSION) fail("version", "This file was made by a newer Cipher Box. Get the latest version to open it.");
     const dv = new DataView(head.buffer);
     const chunkLog2 = head[38];
     if (chunkLog2 < 16 || chunkLog2 > 24) fail("bad-header", "The file header is damaged.");

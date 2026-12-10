@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CipherBox reference decryptor.
+"""Cipher Box reference decryptor.
 
 A second, independent way to open .cbox files, so you never depend on the
 web page alone. The format is described in FORMAT.md.
@@ -145,9 +145,9 @@ def decrypt(src, password, out_dir):
     with open(src, "rb") as f:
         head = f.read(HEADER_LEN + MAC_LEN)
         if len(head) < HEADER_LEN + MAC_LEN or head[:8] != MAGIC:
-            raise CipherBoxError("This is not a CipherBox file.")
+            raise CipherBoxError("This is not a Cipher Box file.")
         if head[8] != 1:
-            raise CipherBoxError("This file was made by a newer CipherBox.")
+            raise CipherBoxError("This file was made by a newer Cipher Box.")
         kdf_id = head[9]
         p1, p2, p3 = struct.unpack(">III", head[10:22])
         salt, chunk_log2, file_nonce = head[22:38], head[38], head[39:55]

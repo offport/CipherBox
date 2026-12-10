@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- CipherBox {{VERSION}}: encrypt and decrypt files in your browser.
+<!-- Cipher Box {{VERSION}}: encrypt and decrypt files in your browser.
      This single file is the whole program. It is built from the files in src/ by build.py.
 
 {{LICENCES}}
@@ -140,19 +140,19 @@
     <p class="tag">Before you rely on it</p>
     <ul class="plain">
       <li><b>A lost password cannot be recovered.</b> There is no reset and no back door. Keep the password in a password manager or on paper.</li>
-      <li><b>Your original files are not changed or deleted.</b> CipherBox makes a locked copy ending in .cbox.</li>
+      <li><b>Your original files are not changed or deleted.</b> Cipher Box makes a locked copy ending in .cbox.</li>
       <li><b>File names and folder structure are hidden</b> inside the locked file. Its total size is not.</li>
       <li><b>Keep this page with your locked files.</b> You need it, or the small decrypt.py script from the project, to open them again.</li>
       <li><b>Browser extensions can read any page.</b> For sensitive files, use a private window with extensions switched off.</li>
     </ul>
-    <footer><span>CipherBox v{{VERSION}}</span><span>AES-256-GCM · Argon2id · format in FORMAT.md</span></footer>
+    <footer><span>Cipher Box v{{VERSION}}</span><span>AES-256-GCM · Argon2id · format in FORMAT.md</span></footer>
   </section>
 
   <details class="frame about" id="about">
     <summary class="tag">About Cipher Box <span class="side">technical details</span><span class="chev"></span></summary>
     <div class="about-body">
       <div><h3>What it is</h3>
-        <p>CipherBox is a password-based file encrypter that runs entirely inside one web page. It turns any set of files or folders into a single <code>.cbox</code> container that is unreadable without the password, and turns it back again. There is no account, no server, no key file and no installer: the page is the whole program.</p></div>
+        <p>Cipher Box is a password-based file encrypter that runs entirely inside one web page. It turns any set of files or folders into a single <code>.cbox</code> container that is unreadable without the password, and turns it back again. There is no account, no server, no key file and no installer: the page is the whole program.</p></div>
       <div><h3>Why it is useful</h3>
         <ul>
           <li><b>Confidentiality.</b> Whoever gets the container (a cloud provider, a mail server, someone who finds the USB stick) sees random-looking bytes. File names, folder structure and dates are inside the encrypted part.</li>
@@ -171,7 +171,7 @@
           <li>To protect a whole disk or a lost laptop: use BitLocker, FileVault or LUKS.</li>
           <li>To share with many people who each have their own key: this is one shared password, not public-key encryption.</li>
           <li>To hide that encrypted data exists, or to hide its size.</li>
-          <li>To erase the originals: CipherBox never deletes them, and deleted files can often be recovered from a disk.</li>
+          <li>To erase the originals: Cipher Box never deletes them, and deleted files can often be recovered from a disk.</li>
         </ul></div>
       <div><h3>How it works</h3>
         <ul>
@@ -186,12 +186,12 @@
         <ul>
           <li>Security is the strength of the password. Six random words from the generator give about 77 bits; a short or reused password can be guessed however good the cipher is.</li>
           <li>A computer that is already compromised (malware, a hostile browser extension) can read the password as you type it.</li>
-          <li>The total size of the contents is visible. So is the fact that the file is a CipherBox container.</li>
+          <li>The total size of the contents is visible. So is the fact that the file is a Cipher Box container.</li>
           <li>A copy served from a website is only as trustworthy as that website and everything else published on the same address. Use a downloaded copy for sensitive files.</li>
           <li>This is version 0.1 with automated tests but no independent security review.</li>
         </ul></div>
       <div><h3>Licences</h3>
-        <p>CipherBox is released under the MIT licence. It includes hash-wasm (c) 2020 Dani Biró (MIT) and the EFF large word list by the Electronic Frontier Foundation (CC BY 3.0 US), joined into one line. The full notices are at the top of this file's source.</p></div>
+        <p>Cipher Box is released under the MIT licence. It includes hash-wasm (c) 2020 Dani Biró (MIT) and the EFF large word list by the Electronic Frontier Foundation (CC BY 3.0 US), joined into one line. The full notices are at the top of this file's source.</p></div>
     </div>
   </details>
 </main>

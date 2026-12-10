@@ -227,7 +227,7 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   await page.click("#enc-go");
   await page.waitForSelector("#enc-msg.ok");
   assert.equal(await page.isHidden("#enc-result"), true);
-  const lockedTree = await page.evaluate(() => window.__saved["CipherBox locked files"]);
+  const lockedTree = await page.evaluate(() => window.__saved["Cipher Box locked files"]);
   assert.deepEqual(Object.keys(lockedTree.Trip).sort(), ["day 1", "notes.txt.cbox"]);
   const lp = path.join(tmp, "photo.bin.cbox"); fs.writeFileSync(lp, Buffer.from(lockedTree.Trip["day 1"]["photo.bin.cbox"]));
   python(lp, path.join(tmp, "py4b"));

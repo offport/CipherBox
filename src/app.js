@@ -1,4 +1,4 @@
-/* CipherBox page logic: picking files, the password box, saving results. */
+/* Cipher Box page logic: picking files, the password box, saving results. */
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
@@ -125,7 +125,7 @@
     say($("enc-renamed"), "warn", changedNames.length ? "Nothing was replaced. " + plural(changedNames.length, "name") + " clashed or used characters that cannot be stored, so it was changed: "
       + changedNames.slice(0, 5).join(", ") + (changedNames.length > 5 ? " …" : "") : "");
     const over = (!canStream || forceMemory) && total > MEM_LIMIT;
-    say($("enc-limit"), "warn", over ? "These files are " + fmt(total) + " in total. This browser is limited to " + fmt(MEM_LIMIT) + ". Remove some files, or open CipherBox in Chrome or Edge." : "");
+    say($("enc-limit"), "warn", over ? "These files are " + fmt(total) + " in total. This browser is limited to " + fmt(MEM_LIMIT) + ". Remove some files, or open Cipher Box in Chrome or Edge." : "");
     updateButtons();
   }
   $("enc-files").addEventListener("change", (e) => { addFiles(e.target.files); e.target.value = ""; });
@@ -281,7 +281,7 @@
     $("enc-status").textContent = "Preparing the key…";
     await nextFrame();
     try {
-      if (parent) target = await uniqueDir(parent, "CipherBox locked files");
+      if (parent) target = await uniqueDir(parent, "Cipher Box locked files");
       const outs = [], names = CipherBoxCore.namer(); let before = 0, kdf = "";
       for (const it of files) {
         const place = names.place(it.path + ".cbox");
@@ -319,7 +319,7 @@
     let writable = null, parts = null, handle = null;
     if (canStream && !forceMemory && total > HOLD_LIMIT) {
       try {                                        // must be asked for while the click is still fresh
-        const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "CipherBox file", accept: { "application/octet-stream": [".cbox"] } }] });
+        const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "Cipher Box file", accept: { "application/octet-stream": [".cbox"] } }] });
         writable = await h.createWritable();
         handle = h;
       } catch (e) {
@@ -456,7 +456,7 @@
       catch (e) { if (e.name === "AbortError") return; forceMemory = true; describeBrowser(); }
     }
     if (!parent && file.size > BOX_LIMIT) {
-      return say(msg, "err", "This file is " + fmt(file.size) + ". This browser is limited to " + fmt(MEM_LIMIT) + ". Open CipherBox in Chrome or Edge on a computer to decrypt it.");
+      return say(msg, "err", "This file is " + fmt(file.size) + ". This browser is limited to " + fmt(MEM_LIMIT) + ". Open Cipher Box in Chrome or Edge on a computer to decrypt it.");
     }
     setBusy(true, "dec");
     $("dec-status").textContent = "Checking the password…";
