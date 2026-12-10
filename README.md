@@ -6,11 +6,11 @@ Lock files and folders with a password, in your browser, offline.
 
 ![Your files and a password go in, one locked file comes out, and nothing leaves this computer](docs/overview.svg)
 
-CipherBox is **one file**: `cipherbox.html`. There is nothing to install. The page cannot connect to the internet, so your files and your password never leave your computer.
+CipherBox is **one file**: `cipherbox.html`. There is nothing to install. Its security policy blocks the page from fetching or sending data, and your files and password are processed only inside your browser.
+
+**For anything sensitive, download `cipherbox.html` and open it from your computer.** A copy served from a website (such as GitHub Pages) is fetched again on each visit, you cannot check its fingerprint while it runs, and it shares its web address with other pages published there, which could reach it. Use a hosted copy to try the tool.
 
 ![CipherBox in dark mode with three files chosen and a generated password, ready to encrypt](docs/encrypt-dark.png)
-
-![CipherBox in light mode after encrypting, with the Save file button](docs/encrypt-light.png)
 
 ## How to use it
 
@@ -24,6 +24,8 @@ A password the page rates as weak is allowed only after you tick a box saying yo
 Nothing is saved until you press a Save button. The one exception is a result bigger than 256 MB in Chrome or Edge: it cannot wait in memory, so the page asks where to save it before it starts.
 
 Your original files are never changed or deleted.
+
+No file ever replaces another. If two files have the same name, or names that would collide on some computer (`a?.txt` and `a*.txt`, or `A.txt` and `a.txt`), one is saved as `name (2)` and the page says so.
 
 ## Read this before you rely on it
 
@@ -76,6 +78,7 @@ The page is assembled from the files in `src/`:
 
 ```
 python build.py                       # writes cipherbox.html and its fingerprint
+python build.py --check               # fails if the page or fingerprint is stale
 node tests/roundtrip.js               # format tests, cross-checked against decrypt.py
 npm install --no-save playwright-core
 node tests/browser.js                 # the page itself, opened from disk in Chrome
@@ -87,5 +90,9 @@ The page has an **About CipherBox** section at the bottom. Open it for the techn
 
 ## Credits
 
-- [hash-wasm](https://github.com/Daninet/hash-wasm) by Dani Biró, MIT licence, for Argon2id. Its licence is in `src/vendor/`.
+- [hash-wasm](https://github.com/Daninet/hash-wasm) by Dani Biró, MIT licence, for Argon2id. Its licence is in `src/vendor/` and at the top of `cipherbox.html`.
 - The password generator uses the [EFF large word list](https://www.eff.org/dice), CC BY 3.0 US.
+
+## Licence
+
+MIT. See [LICENSE](LICENSE).

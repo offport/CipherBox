@@ -51,19 +51,39 @@ def sub_key(master, file_nonce, info):
     return HKDF(hashes.SHA256(), 32, file_nonce, info).derive(master)
 
 
-def safe_parts(path):
-    """Turn a stored path into folder/file names that cannot escape the output folder."""
-    parts = []
-    for seg in path.split("/"):
-        if seg in ("", ".", "..") or "\\" in seg or any(ord(c) < 32 for c in seg):
-            raise CipherBoxError(f"Unsafe path inside the file: {path!r}")
-        seg = re.sub(r'[<>:"|?*]', "_", seg).rstrip(" .") or "_"
-        if RESERVED.match(seg):
-            seg = "_" + seg
-        parts.append(seg)
-    if not parts:
-        raise CipherBoxError("Empty path inside the file.")
-    return parts
+def safe_segment(seg):
+    """One stored path segment as a name that is never a separator, "." or ".."."""
+    if seg in ("", ".", ".."):
+        raise CipherBoxError("Unsafe path inside the file.")
+    seg = re.sub(r'[\\\x00-\x1f<>:"|?*]', "_", seg).rstrip(" .") or "_"
+    return "_" + seg if RESERVED.match(seg) else seg
+
+
+class Namer:
+    """Hand out output paths so two stored entries never share one, ignoring letter case."""
+
+    def __init__(self):
+        self.root = {"kids": {}, "used": set()}
+        self.renamed = 0
+
+    def place(self, path, is_dir=False):
+        segs, out, at = path.split("/"), [], self.root
+        for i, seg in enumerate(segs):
+            folder = is_dir or i < len(segs) - 1
+            kid = at["kids"].get((folder, seg)) if folder else None  # a file always gets its own name
+            if kid is None:
+                want = safe_segment(seg)
+                dot = want.rfind(".")
+                stem, ext = (want[:dot], want[dot:]) if not folder and dot > 0 else (want, "")
+                name, n = want, 2
+                while unicodedata.normalize("NFC", name).lower() in at["used"]:
+                    name, n = f"{stem} ({n}){ext}", n + 1
+                self.renamed += name != seg
+                at["used"].add(unicodedata.normalize("NFC", name).lower())
+                kid = at["kids"][(folder, seg)] = {"kids": {}, "used": set(), "name": name}
+            out.append(kid["name"])
+            at = kid
+        return out
 
 
 def plain_chunks(f, size, key, chunk):
@@ -141,29 +161,38 @@ def decrypt(src, password, out_dir):
         key = sub_key(master, file_nonce, b"CipherBox v1 payload")
 
         os.makedirs(out_dir)  # fails if it exists: never overwrite anything
-        r = Reader(plain_chunks(f, size, key, 1 << chunk_log2))
-        files = 0
-        while True:
-            rec = r.take(1)[0]
-            if rec == 0:
-                break
-            if rec not in (1, 2):
-                raise CipherBoxError("The file contents are damaged.")
-            path = r.take(struct.unpack(">H", r.take(2))[0]).decode("utf-8")
-            fsize, mtime = struct.unpack(">Qq", r.take(16))
-            target = os.path.join(out_dir, *safe_parts(path))
-            if rec == 2:
-                os.makedirs(target, exist_ok=True)
-                continue
-            os.makedirs(os.path.dirname(target), exist_ok=True)
-            with open(target, "xb") as w:
-                r.pipe(fsize, w.write)
-            if mtime > 0:
-                os.utime(target, (mtime / 1000, mtime / 1000))
-            files += 1
-        if not r.at_end():
-            raise CipherBoxError("The file has extra data after its end.")
-        return files
+        try:
+            return extract(Reader(plain_chunks(f, size, key, 1 << chunk_log2)), out_dir)
+        except BaseException:  # including Ctrl+C: never leave half-checked files behind
+            shutil.rmtree(out_dir, ignore_errors=True)  # only ever the folder created just above
+            raise
+
+
+def extract(r, out_dir):
+    names, files = Namer(), 0
+    while True:
+        rec = r.take(1)[0]
+        if rec == 0:
+            break
+        if rec not in (1, 2):
+            raise CipherBoxError("The file contents are damaged.")
+        path = r.take(struct.unpack(">H", r.take(2))[0]).decode("utf-8")
+        fsize, mtime = struct.unpack(">Qq", r.take(16))
+        target = os.path.join(out_dir, *names.place(path, rec == 2))
+        if rec == 2:
+            os.makedirs(target, exist_ok=True)
+            continue
+        os.makedirs(os.path.dirname(target), exist_ok=True)
+        with open(target, "xb") as w:
+            r.pipe(fsize, w.write)
+        if mtime > 0:
+            os.utime(target, (mtime / 1000, mtime / 1000))
+        files += 1
+    if not r.at_end():
+        raise CipherBoxError("The file has extra data after its end.")
+    if names.renamed:
+        print(f"{names.renamed} name(s) were changed so that no file replaces another.")
+    return files
 
 
 def main():
@@ -179,7 +208,6 @@ def main():
     try:
         n = decrypt(src, password, out_dir)
     except (CipherBoxError, UnicodeDecodeError, OSError) as e:
-        shutil.rmtree(out_dir, ignore_errors=True)  # never leave half-checked files behind
         sys.exit(f"Could not decrypt: {e}")
     print(f"Decrypted {n} file(s) into '{out_dir}'")
 

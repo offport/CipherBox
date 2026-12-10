@@ -28,14 +28,14 @@ const single = path.join(src, "letter.txt");
 fs.writeFileSync(single, "one file only");
 
 const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save dialogs
-  window.__saved = {}; window.__removed = [];
-  const fileHandle = (store, name) => ({ kind: "file", name, createWritable: async () => { const parts = []; return {
-    write: async (u) => { parts.push(new Uint8Array(u)); }, abort: async () => {},
-    close: async () => { store[name] = Array.from(new Uint8Array(await new Blob(parts).arrayBuffer())); } }; } });
+  window.__saved = {}; window.__removed = []; window.__open = 0;
+  const fileHandle = (store, name) => ({ kind: "file", name, createWritable: async () => { const parts = []; window.__open++; return {
+    write: async (u) => { parts.push(new Uint8Array(u)); }, abort: async () => { window.__open--; },
+    close: async () => { window.__open--; store[name] = Array.from(new Uint8Array(await new Blob(parts).arrayBuffer())); } }; } });
   const dirHandle = (store, name) => ({ kind: "directory", name,
     getDirectoryHandle: async (n, o) => { if (!store[n]) { if (!(o && o.create)) throw new DOMException("nf", "NotFoundError"); store[n] = {}; } return dirHandle(store[n], n); },
     getFileHandle: async (n) => fileHandle(store, n),
-    removeEntry: async (n) => { delete store[n]; window.__removed.push(n); } });
+    removeEntry: async (n) => { if (window.__open) throw new DOMException("locked", "NoModificationAllowedError"); delete store[n]; window.__removed.push(n); } });
   window.showSaveFilePicker = async (o) => fileHandle(window.__saved, o.suggestedName);
   window.showDirectoryPicker = async () => dirHandle(window.__saved, "root");
 };
@@ -119,7 +119,7 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   await page.setInputFiles("#enc-files", single);
   await page.click("#gen");
   const gen = await page.inputValue("#enc-pw");
-  assert.equal(gen.split("-").length, 6);
+  assert.ok(gen.split("-").length >= 6);   // a few words contain a hyphen
   assert.equal(await page.inputValue("#enc-pw2"), gen);
   await page.click("#enc-go");
   await page.waitForSelector("#enc-msg.ok");
@@ -258,6 +258,76 @@ const STUB_DIALOGS = () => {          // in-memory stand-ins for the two save di
   const zip5 = await save(page, () => page.click("#dec-save"));
   assert.equal(zip5.name, "Trip.zip");
   console.log("ok  full mode, normal size: nothing saved until Save; folder restore and zip both work from the held result");
+
+  /* 6. damage inside a file's contents: the open writer is aborted and the folder really goes */
+  page = await open(`window.__cbHoldLimit = 0; (${STUB_DIALOGS})();`);
+  const mid = Buffer.from(streamed); mid[1500000] ^= 1;                 // second chunk: inside photo.bin
+  const mp = path.join(tmp, "mid.cbox"); fs.writeFileSync(mp, mid);
+  await page.click("#tab-dec");
+  await page.setInputFiles("#dec-file", mp);
+  await page.fill("#dec-pw", PW);
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.err");
+  assert.deepEqual(await page.evaluate(() => [window.__open, Object.keys(window.__saved)]), [0, []]);
+  assert.match(await page.textContent("#dec-msg"), /Nothing was saved/);
+  console.log("ok  damaged contents: writer aborted, nothing left behind");
+
+  /* 7. no file replaces another: same name twice, unstorable names, names that clash once cleaned */
+  page = await open(() => { delete window.showSaveFilePicker; delete window.showDirectoryPicker; });
+  const buf = (name, text) => ({ name, mimeType: "text/plain", buffer: Buffer.from(text) });
+  await page.setInputFiles("#enc-files", buf("report.txt", "first"));
+  await page.setInputFiles("#enc-files", buf("report.txt", "second"));
+  await page.setInputFiles("#enc-files", [buf("a?.txt", "q"), buf("a*.txt", "s")]);
+  assert.match(await page.textContent("#enc-count"), /^4 files/);
+  assert.match(await page.textContent("#enc-renamed"), /Nothing was replaced/);
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  const boxN = await save(page, () => page.click("#enc-save"));
+  python(boxN.p, path.join(tmp, "pyn"));
+  assert.deepEqual(fs.readdirSync(path.join(tmp, "pyn")).map((f) => fs.readFileSync(path.join(tmp, "pyn", f), "utf8")).sort(), ["first", "q", "s", "second"]);
+  await page.click("#tab-dec");
+  await page.setInputFiles("#dec-file", boxN.p);
+  await page.fill("#dec-pw", PW);
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.ok");
+  assert.match(await page.textContent("#dec-msg"), /had to change/);
+  const zipN = await save(page, () => page.click("#dec-save"));
+  assert.equal(execFileSync("python", ["-c", "import sys,zipfile;n=zipfile.ZipFile(sys.argv[1]).namelist();print(len({x.lower() for x in n}))", zipN.p]).toString().trim(), "4");
+  console.log("ok  duplicate and clashing names: every file survives encrypt and decrypt");
+
+  /* 8. what fits in memory on the way in can be opened again */
+  page = await open(() => { delete window.showSaveFilePicker; delete window.showDirectoryPicker; window.__cbMemLimit = 100000; });
+  await page.setInputFiles("#enc-files", buf("full.bin", "x".repeat(100000)));
+  await page.fill("#enc-pw", PW); await page.fill("#enc-pw2", PW);
+  await page.click("#enc-go");
+  await page.waitForSelector("#enc-msg.ok");
+  const boxF = await save(page, () => page.click("#enc-save"));
+  await page.click("#tab-dec");
+  await page.setInputFiles("#dec-file", boxF.p);
+  await page.fill("#dec-pw", PW);
+  await page.click("#dec-go");
+  await page.waitForSelector("#dec-msg.ok");
+  console.log("ok  a file at the size limit encrypts and decrypts in limited mode");
+
+  /* 9. the strength meter counts words drawn, not hyphens */
+  page = await open();
+  await page.evaluate(() => { const i = WORDS.indexOf("yo-yo"); crypto.getRandomValues = (a) => { a.fill(i); return a; }; });
+  await page.click("#gen");
+  assert.equal(await page.evaluate(() => Math.round(parseFloat(document.querySelector("#enc-bar i").style.width))), Math.round(6 * Math.log2(7776) / 90 * 100));
+  console.log("ok  hyphenated words do not inflate the strength estimate");
+
+  /* 10. refuses to run inside another page; index.html forwards; no hosted warning from disk */
+  assert.equal(await page.isHidden("#hosted"), true);
+  const wrap = path.join(tmp, "wrap.html");
+  fs.writeFileSync(wrap, `<iframe src="${PAGE}" width="900" height="600"></iframe>`);
+  await page.goto(pathToFileURL(wrap).href);
+  const inner = page.frameLocator("iframe");
+  await inner.locator("text=does not run inside another page").waitFor();
+  assert.equal(await inner.locator("#enc-pw").count(), 0);
+  await page.goto(pathToFileURL(path.join(ROOT, "index.html")).href);
+  await page.waitForURL(PAGE);
+  console.log("ok  not usable inside a frame; index.html opens the page");
 
   assert.deepEqual(problems, [], "console errors, policy violations or network requests");
   console.log("ok  no console errors, no blocked scripts, no network requests\nALL PASSED");

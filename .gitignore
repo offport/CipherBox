@@ -2,3 +2,5 @@ node_modules/
 __pycache__/
 *.pyc
 *.cbox
+# the test fixtures made by version 0.1.0 are kept
+!tests/legacy-v1-*.cbox

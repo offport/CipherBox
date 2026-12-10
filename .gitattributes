@@ -3,3 +3,4 @@ cipherbox.html -text
 cipherbox.html.sha256 -text
 src/vendor/* -text
 src/wordlist.txt -text
+*.cbox binary

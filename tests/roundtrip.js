@@ -88,5 +88,77 @@ const rejects = (fn, code) => assert.rejects(fn, (e) => { assert.equal(e.code, c
   }
   console.log("ok  chunk boundary sizes");
   await rejects(() => core.decrypt(new Blob([Buffer.from("just some text file, long enough to pass the size check ".repeat(4))]), "x", memOut(), {}), "not-cipherbox");
-  console.log("ok  rejects a file that is not CipherBox\nALL PASSED");
+  console.log("ok  rejects a file that is not CipherBox");
+
+  const root = path.join(__dirname, "..");
+  execFileSync("python", [path.join(root, "build.py"), "--check"], { stdio: "pipe" });
+  assert.equal(fs.readFileSync(path.join(root, "cipherbox.html.sha256"), "utf8").split(" ")[0],
+    require("node:crypto").createHash("sha256").update(fs.readFileSync(path.join(root, "cipherbox.html"))).digest("hex"), "stale fingerprint");
+  console.log("ok  built page and fingerprint are current");
+
+  // names: nothing is stored that a reader cannot open, and no two entries share an output path
+  for (const bad of ["a\\b", "c\u0001", "..", "x//y"])
+    await rejects(() => core.encrypt([entry(bad, "z")], "pw-12345678", memSink(), { forcePbkdf2: true }), "bad-path");
+  const nm = core.namer();
+  assert.deepEqual(["a?.txt", "a*.txt", "A_.TXT", "x", "x/y.txt", "X/z", "d\\e"].map((p) => nm.place(p).join("/")),
+    ["a_.txt", "a_ (2).txt", "A_ (3).TXT", "x", "x (2)/y.txt", "X (3)/z", "d_e"]);
+  assert.throws(() => core.namer().place("../up"));
+  console.log("ok  unstorable names refused; clashing names are kept apart");
+
+  // files made by the previous version (backslash, control character, clashing names) still open, both ways
+  const want = ["backslash", "question", "star", "upper", "control", "file x", "inside x"];
+  for (const kind of ["argon2id", "pbkdf2"]) {
+    const file = path.join(__dirname, `legacy-v1-${kind}.cbox`), names = core.namer(), out = memOut();
+    await core.decrypt(new Blob([fs.readFileSync(file)]), "legacy-password-1",
+      { dir: out.dir, file: (p, s, m) => out.file(names.place(p).join("/"), s, m) }, { argon2id });
+    assert.deepEqual(Object.values(out.files).map((f) => f.data.toString()).sort(), [...want].sort());
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cbox-old-")), dir = path.join(tmp, "out");
+    try {
+      execFileSync("python", [path.join(root, "decrypt.py"), file, dir], { env: { ...process.env, CIPHERBOX_PASSWORD: "legacy-password-1" }, stdio: "pipe" });
+      for (const [p, f] of Object.entries(out.files)) assert.equal(fs.readFileSync(path.join(dir, ...p.split("/")), "utf8"), f.data.toString(), p);
+    } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  }
+  console.log("ok  older .cbox files open in core.js and decrypt.py with every file kept");
+
+  // decrypt.py removes only the folder it made itself, also on Ctrl+C
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "cbox-py-"));
+  try {
+    const script = `
+import os, sys
+sys.path.insert(0, sys.argv[1])
+import decrypt
+box, out = sys.argv[2], sys.argv[3]
+def appear(prompt):
+    os.makedirs(out)
+    open(os.path.join(out, "keep.txt"), "w").write("mine")
+    return "legacy-password-1"
+decrypt.getpass.getpass = appear
+sys.argv = ["decrypt.py", box, out]
+try:
+    decrypt.main()
+except SystemExit:
+    pass
+assert os.path.exists(os.path.join(out, "keep.txt")), "deleted a folder it did not create"
+def stop(*a):
+    raise KeyboardInterrupt
+decrypt.extract = stop
+try:
+    decrypt.decrypt(box, "legacy-password-1", out + "2")
+except KeyboardInterrupt:
+    pass
+assert not os.path.exists(out + "2"), "left a folder behind after Ctrl+C"
+`;
+    const env = { ...process.env, PYTHONDONTWRITEBYTECODE: "1" }; delete env.CIPHERBOX_PASSWORD;
+    execFileSync("python", ["-c", script, root, path.join(__dirname, "legacy-v1-pbkdf2.cbox"), path.join(tmp, "out")], { env, stdio: "pipe" });
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  console.log("ok  decrypt.py only removes its own folder, also when interrupted");
+
+  const z = core.zipBuilder();
+  for (let i = 0; i < 70000; i++) z.add("f" + i, [], 0, 0, 1700000000000);
+  const zdir = fs.mkdtempSync(path.join(os.tmpdir(), "cbox-zip-"));
+  try {
+    fs.writeFileSync(path.join(zdir, "big.zip"), Buffer.from(await z.finish().arrayBuffer()));
+    assert.equal(execFileSync("python", ["-c", "import sys,zipfile;print(len(zipfile.ZipFile(sys.argv[1]).namelist()))", path.join(zdir, "big.zip")]).toString().trim(), "70000");
+  } finally { fs.rmSync(zdir, { recursive: true, force: true }); }
+  console.log("ok  a ZIP with 70,000 entries keeps them all\nALL PASSED");
 })().catch((e) => { console.error("FAILED:", e); process.exit(1); });

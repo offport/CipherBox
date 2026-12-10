@@ -1,7 +1,9 @@
 <!DOCTYPE html>
-<!-- CipherBox {{VERSION}} — encrypt and decrypt files in your browser, offline.
+<!-- CipherBox {{VERSION}}: encrypt and decrypt files in your browser.
      This single file is the whole program. It is built from the files in src/ by build.py.
-     Includes hash-wasm (Argon2id) (c) Dani Biro, MIT licence, and the EFF large word list (CC BY 3.0 US). -->
+
+{{LICENCES}}
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -24,10 +26,17 @@
     <button class="mode" id="mode" type="button" aria-label="Switch between dark and light"><span>Dark</span><i></i><span>Light</span></button>
   </div>
 
+  <aside class="hosted stack" id="hosted" hidden>
+    <p class="hosted-h">Better: download this page and run it on your PC</p>
+    <p>This copy comes from a website that also hosts other pages, and it is fetched again on every visit. A downloaded copy stays the same, works with no internet and is not shared with anything else. Use it for anything sensitive.</p>
+    <div class="rowx"><a class="btn btn-primary" id="get-page" href="cipherbox.html" download="cipherbox.html">Download cipherbox.html</a><a class="btn" href="cipherbox.html.sha256" download="cipherbox.html.sha256">Its fingerprint</a></div>
+    <p class="small dim">You can still use the page right here.</p>
+  </aside>
+
   <header class="frame stack">
-    <p class="tag">File encryption <span class="side">offline · v{{VERSION}}</span></p>
+    <p class="tag">File encryption <span class="side">works offline · v{{VERSION}}</span></p>
     <h1>Lock files with a password. <span class="red">Nothing leaves this page.</span></h1>
-    <p class="dim" style="max-width:66ch">Everything happens inside your browser. This page cannot connect to the internet, so your files and your password stay on this computer.</p>
+    <p class="dim" style="max-width:66ch">Everything happens inside your browser. The page's security policy blocks it from fetching or sending data, so your files and your password stay on this computer.</p>
     <figure class="fig"><div class="plate">{{FIGURE}}</div>
       <figcaption>Your files and a password go in, one locked file comes out. Nothing leaves this computer.</figcaption></figure>
     <div class="rowx"><span class="pill" id="cap"></span><span class="small dim" id="cap-text" style="flex:1 1 300px"></span></div>
@@ -54,6 +63,7 @@
         <input type="file" id="enc-folder" webkitdirectory hidden>
       </div>
       <div class="list" id="enc-list" hidden></div>
+      <div class="note warn" id="enc-renamed" hidden role="status"></div>
       <div class="note warn" id="enc-limit" hidden></div>
 
       <p class="tag">Step 2 · choose a password</p>
@@ -147,7 +157,7 @@
         <ul>
           <li><b>Confidentiality.</b> Whoever gets the container (a cloud provider, a mail server, someone who finds the USB stick) sees random-looking bytes. File names, folder structure and dates are inside the encrypted part.</li>
           <li><b>Tamper evidence.</b> Every chunk is authenticated. A changed, reordered or cut-off file is refused instead of producing silently damaged output.</li>
-          <li><b>No trust in a service.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser itself blocks every network request the page could make. Scripts are allowed by hash only.</li>
+          <li><b>No trust in a service.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser blocks the page from loading or sending data in the background. Scripts are allowed by hash only. That policy does not control links or page navigation, and it cannot protect you if the copy you open has been altered: check the fingerprint of a downloaded copy.</li>
           <li><b>No lock-in.</b> The format is documented in FORMAT.md and a separate Python program, decrypt.py, opens the same files.</li>
         </ul></div>
       <div><h3>When to use it</h3>
@@ -177,8 +187,11 @@
           <li>Security is the strength of the password. Six random words from the generator give about 77 bits; a short or reused password can be guessed however good the cipher is.</li>
           <li>A computer that is already compromised (malware, a hostile browser extension) can read the password as you type it.</li>
           <li>The total size of the contents is visible. So is the fact that the file is a CipherBox container.</li>
+          <li>A copy served from a website is only as trustworthy as that website and everything else published on the same address. Use a downloaded copy for sensitive files.</li>
           <li>This is version 0.1 with automated tests but no independent security review.</li>
         </ul></div>
+      <div><h3>Licences</h3>
+        <p>CipherBox is released under the MIT licence. It includes hash-wasm (c) 2020 Dani Biró (MIT) and the EFF large word list by the Electronic Frontier Foundation (CC BY 3.0 US), joined into one line. The full notices are at the top of this file's source.</p></div>
     </div>
   </details>
 </main>

@@ -66,7 +66,92 @@ const CipherBoxCore = (() => {
     return n;
   }
 
+  /* ── names ──────────────────────────────────────────────────────── */
+  const BAD_CHARS = /[\\\u0000-\u001f]/g;             // never stored: backslash and control characters
+  const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+  /* one stored path segment -> a name every system can create. Never a separator, never "." or "..". */
+  function safeSegment(seg) {
+    if (seg === "" || seg === "." || seg === "..") fail("damaged", "Unsafe path inside the file.");
+    seg = seg.replace(BAD_CHARS, "_").replace(/[<>:"|?*]/g, "_").replace(/[ .]+$/, "") || "_";
+    return RESERVED.test(seg) ? "_" + seg : seg;
+  }
+
+  /* Hands out output paths so that two different stored entries never share one, also on
+     systems that ignore letter case. Clashes become "name (2).ext". A folder keeps one name. */
+  function namer() {
+    const node = () => ({ kids: new Map(), used: new Set() });
+    const root = node();
+    let renamed = 0;
+    return {
+      get renamed() { return renamed; },
+      place(path, isDir) {
+        const segs = path.split("/"), out = [];
+        let at = root;
+        segs.forEach((seg, i) => {
+          const dir = isDir || i < segs.length - 1, key = (dir ? "d:" : "f:") + seg;
+          let kid = dir ? at.kids.get(key) : null;        // a file always gets its own name
+          if (!kid) {
+            const want = safeSegment(seg), dot = want.lastIndexOf(".");
+            const stem = !dir && dot > 0 ? want.slice(0, dot) : want, ext = !dir && dot > 0 ? want.slice(dot) : "";
+            let name = want;
+            for (let n = 2; at.used.has(name.normalize("NFC").toLowerCase()); n++) name = stem + " (" + n + ")" + ext;
+            if (name !== seg) renamed++;
+            at.used.add(name.normalize("NFC").toLowerCase());
+            kid = Object.assign(node(), { name });
+            at.kids.set(key, kid);
+          }
+          out.push(kid.name); at = kid;
+        });
+        return out;
+      },
+    };
+  }
+
+  /* ── zip without compression, for browsers that cannot write a folder ─ */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (crc, u) => { for (let i = 0; i < u.length; i++) crc = CRC[(crc ^ u[i]) & 255] ^ (crc >>> 8); return crc; };
+  function zipBuilder() {
+    const parts = [], central = []; let offset = 0;
+    const dos = (ms) => { const d = ms > 0 ? new Date(ms) : new Date(); const y = Math.max(1980, d.getFullYear());
+      return [(d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()]; };
+    function add(name, chunks, size, crc, mtime) {
+      const nm = enc.encode(name), [tm, dt] = dos(mtime);
+      if (nm.length > 65535 || size >= 0xffffffff || offset >= 0xffffffff) fail("zip-limit", "This is too large for a ZIP file. Save the files one at a time.");
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(38, name.endsWith("/") ? 0x10 : 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nm);
+      parts.push(new Uint8Array(lh.buffer), nm, ...chunks); offset += 30 + nm.length + size;
+    }
+    function finish() {
+      const count = central.length / 2, cdSize = central.reduce((n, p) => n + p.length, 0);
+      const tail = [];
+      if (count >= 0xffff || offset >= 0xffffffff) {      // ZIP64 end records: more than 65,534 entries
+        const z = new DataView(new ArrayBuffer(56));
+        z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+        z.setBigUint64(24, BigInt(count), true); z.setBigUint64(32, BigInt(count), true);
+        z.setBigUint64(40, BigInt(cdSize), true); z.setBigUint64(48, BigInt(offset), true);
+        const l = new DataView(new ArrayBuffer(20));
+        l.setUint32(0, 0x07064b50, true); l.setBigUint64(8, BigInt(offset + cdSize), true); l.setUint32(16, 1, true);
+        tail.push(new Uint8Array(z.buffer), new Uint8Array(l.buffer));
+      }
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, Math.min(count, 0xffff), true); e.setUint16(10, Math.min(count, 0xffff), true);
+      e.setUint32(12, cdSize, true); e.setUint32(16, Math.min(offset, 0xffffffff), true);
+      return new Blob([...parts, ...central, ...tail, new Uint8Array(e.buffer)], { type: "application/zip" });
+    }
+    return { add, finish };
+  }
+
   function recordHeader(type, path, size, mtime) {
+    if (path.split("/").some((s) => s === "" || s === "." || s === ".." || s.search(BAD_CHARS) >= 0))
+      fail("bad-path", "A file name cannot be stored: " + path);
     const p = enc.encode(path);
     if (p.length === 0 || p.length > 65535) fail("bad-path", "A file path is empty or too long: " + path);
     const h = new Uint8Array(3 + p.length + 16), dv = new DataView(h.buffer);
@@ -213,6 +298,6 @@ const CipherBoxCore = (() => {
     return { files, dirs, bytes };
   }
 
-  return { encrypt, decrypt, open, CipherBoxError, HEADER_LEN, MAC_LEN, TAG_LEN, CHUNK: 1 << CHUNK_LOG2 };
+  return { encrypt, decrypt, open, namer, safeSegment, crc32, zipBuilder, CipherBoxError, HEADER_LEN, MAC_LEN, TAG_LEN, CHUNK: 1 << CHUNK_LOG2 };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = CipherBoxCore;

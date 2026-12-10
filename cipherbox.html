@@ -1,11 +1,62 @@
 <!DOCTYPE html>
-<!-- CipherBox 0.1.0 — encrypt and decrypt files in your browser, offline.
+<!-- CipherBox 0.1.0: encrypt and decrypt files in your browser.
      This single file is the whole program. It is built from the files in src/ by build.py.
-     Includes hash-wasm (Argon2id) (c) Dani Biro, MIT licence, and the EFF large word list (CC BY 3.0 US). -->
+
+CipherBox
+
+MIT License
+
+Copyright (c) 2026 offport
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Includes hash-wasm (Argon2id), https://github.com/Daninet/hash-wasm
+
+MIT License
+
+Copyright (c) 2020 Dani Biró
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Includes the EFF large word list by the Electronic Frontier Foundation, https://www.eff.org/dice,
+licensed CC BY 3.0 US, https://creativecommons.org/licenses/by/3.0/us/ (words joined into one line).
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Iy0ee6a5NLEBWZpEBvx2+QSZAUInCckgGTLwz5ygP+I=' 'sha256-TEidcjhBpX0jtqG3AoOiYnbDV/DTCsViLvA0OU6O1Kg=' 'sha256-wp87h99GIrVOuGGD2D872so83IRwHXBCbeFOMNCIy0w=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Iy0ee6a5NLEBWZpEBvx2+QSZAUInCckgGTLwz5ygP+I=' 'sha256-Vx2d0hx5CHHHMIeWjQWLE3uuCMJyDhdbwNH/CId5vcE=' 'sha256-wqxRLXBXEy1E/RPBIQf5Kr3bOUE1c3Z73Io8YES3zDU=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; form-action 'none'; base-uri 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Cipher Box</title>
@@ -149,6 +200,10 @@ ul.plain li{padding-left:16px;position:relative}
 ul.plain li::before{content:"";position:absolute;left:0;top:.75em;width:5px;height:5px;background:var(--dim)}
 ul.plain b{color:var(--ink)}
 footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6px 18px;flex-wrap:wrap}
+/* shown only on a copy served from a website */
+.hosted{border:1px solid var(--red);background:var(--red-soft);padding:18px 20px;gap:10px}
+.hosted-h{font-weight:600;font-size:16px;color:var(--red)}
+.hosted a.btn{text-decoration:none}
 </style>
 </head>
 <body>
@@ -161,10 +216,17 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
     <button class="mode" id="mode" type="button" aria-label="Switch between dark and light"><span>Dark</span><i></i><span>Light</span></button>
   </div>
 
+  <aside class="hosted stack" id="hosted" hidden>
+    <p class="hosted-h">Better: download this page and run it on your PC</p>
+    <p>This copy comes from a website that also hosts other pages, and it is fetched again on every visit. A downloaded copy stays the same, works with no internet and is not shared with anything else. Use it for anything sensitive.</p>
+    <div class="rowx"><a class="btn btn-primary" id="get-page" href="cipherbox.html" download="cipherbox.html">Download cipherbox.html</a><a class="btn" href="cipherbox.html.sha256" download="cipherbox.html.sha256">Its fingerprint</a></div>
+    <p class="small dim">You can still use the page right here.</p>
+  </aside>
+
   <header class="frame stack">
-    <p class="tag">File encryption <span class="side">offline · v0.1.0</span></p>
+    <p class="tag">File encryption <span class="side">works offline · v0.1.0</span></p>
     <h1>Lock files with a password. <span class="red">Nothing leaves this page.</span></h1>
-    <p class="dim" style="max-width:66ch">Everything happens inside your browser. This page cannot connect to the internet, so your files and your password stay on this computer.</p>
+    <p class="dim" style="max-width:66ch">Everything happens inside your browser. The page's security policy blocks it from fetching or sending data, so your files and your password stay on this computer.</p>
     <figure class="fig"><div class="plate"><svg viewBox="0 0 720 200" role="img" aria-label="Your files and a password go in, and one locked file comes out. All of it stays inside this computer: the line to the internet is crossed out." style="font-family:var(--mono,'JetBrains Mono',Consolas,monospace);background:var(--bg,#0a0a0b)">
 <defs>
 <filter id="cb-gw" filterUnits="userSpaceOnUse" x="-500" y="-500" width="2000" height="1500"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
@@ -215,6 +277,7 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
         <input type="file" id="enc-folder" webkitdirectory hidden>
       </div>
       <div class="list" id="enc-list" hidden></div>
+      <div class="note warn" id="enc-renamed" hidden role="status"></div>
       <div class="note warn" id="enc-limit" hidden></div>
 
       <p class="tag">Step 2 · choose a password</p>
@@ -308,7 +371,7 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
         <ul>
           <li><b>Confidentiality.</b> Whoever gets the container (a cloud provider, a mail server, someone who finds the USB stick) sees random-looking bytes. File names, folder structure and dates are inside the encrypted part.</li>
           <li><b>Tamper evidence.</b> Every chunk is authenticated. A changed, reordered or cut-off file is refused instead of producing silently damaged output.</li>
-          <li><b>No trust in a service.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser itself blocks every network request the page could make. Scripts are allowed by hash only.</li>
+          <li><b>No trust in a service.</b> The page's Content Security Policy is <code>default-src 'none'; connect-src 'none'</code>, so the browser blocks the page from loading or sending data in the background. Scripts are allowed by hash only. That policy does not control links or page navigation, and it cannot protect you if the copy you open has been altered: check the fingerprint of a downloaded copy.</li>
           <li><b>No lock-in.</b> The format is documented in FORMAT.md and a separate Python program, decrypt.py, opens the same files.</li>
         </ul></div>
       <div><h3>When to use it</h3>
@@ -338,8 +401,11 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
           <li>Security is the strength of the password. Six random words from the generator give about 77 bits; a short or reused password can be guessed however good the cipher is.</li>
           <li>A computer that is already compromised (malware, a hostile browser extension) can read the password as you type it.</li>
           <li>The total size of the contents is visible. So is the fact that the file is a CipherBox container.</li>
+          <li>A copy served from a website is only as trustworthy as that website and everything else published on the same address. Use a downloaded copy for sensitive files.</li>
           <li>This is version 0.1 with automated tests but no independent security review.</li>
         </ul></div>
+      <div><h3>Licences</h3>
+        <p>CipherBox is released under the MIT licence. It includes hash-wasm (c) 2020 Dani Biró (MIT) and the EFF large word list by the Electronic Frontier Foundation (CC BY 3.0 US), joined into one line. The full notices are at the top of this file's source.</p></div>
     </div>
   </details>
 </main>
@@ -421,7 +487,92 @@ const CipherBoxCore = (() => {
     return n;
   }
 
+  /* ── names ──────────────────────────────────────────────────────── */
+  const BAD_CHARS = /[\\\u0000-\u001f]/g;             // never stored: backslash and control characters
+  const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+  /* one stored path segment -> a name every system can create. Never a separator, never "." or "..". */
+  function safeSegment(seg) {
+    if (seg === "" || seg === "." || seg === "..") fail("damaged", "Unsafe path inside the file.");
+    seg = seg.replace(BAD_CHARS, "_").replace(/[<>:"|?*]/g, "_").replace(/[ .]+$/, "") || "_";
+    return RESERVED.test(seg) ? "_" + seg : seg;
+  }
+
+  /* Hands out output paths so that two different stored entries never share one, also on
+     systems that ignore letter case. Clashes become "name (2).ext". A folder keeps one name. */
+  function namer() {
+    const node = () => ({ kids: new Map(), used: new Set() });
+    const root = node();
+    let renamed = 0;
+    return {
+      get renamed() { return renamed; },
+      place(path, isDir) {
+        const segs = path.split("/"), out = [];
+        let at = root;
+        segs.forEach((seg, i) => {
+          const dir = isDir || i < segs.length - 1, key = (dir ? "d:" : "f:") + seg;
+          let kid = dir ? at.kids.get(key) : null;        // a file always gets its own name
+          if (!kid) {
+            const want = safeSegment(seg), dot = want.lastIndexOf(".");
+            const stem = !dir && dot > 0 ? want.slice(0, dot) : want, ext = !dir && dot > 0 ? want.slice(dot) : "";
+            let name = want;
+            for (let n = 2; at.used.has(name.normalize("NFC").toLowerCase()); n++) name = stem + " (" + n + ")" + ext;
+            if (name !== seg) renamed++;
+            at.used.add(name.normalize("NFC").toLowerCase());
+            kid = Object.assign(node(), { name });
+            at.kids.set(key, kid);
+          }
+          out.push(kid.name); at = kid;
+        });
+        return out;
+      },
+    };
+  }
+
+  /* ── zip without compression, for browsers that cannot write a folder ─ */
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  const crc32 = (crc, u) => { for (let i = 0; i < u.length; i++) crc = CRC[(crc ^ u[i]) & 255] ^ (crc >>> 8); return crc; };
+  function zipBuilder() {
+    const parts = [], central = []; let offset = 0;
+    const dos = (ms) => { const d = ms > 0 ? new Date(ms) : new Date(); const y = Math.max(1980, d.getFullYear());
+      return [(d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()]; };
+    function add(name, chunks, size, crc, mtime) {
+      const nm = enc.encode(name), [tm, dt] = dos(mtime);
+      if (nm.length > 65535 || size >= 0xffffffff || offset >= 0xffffffff) fail("zip-limit", "This is too large for a ZIP file. Save the files one at a time.");
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+      lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
+      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
+      ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
+      ch.setUint16(28, nm.length, true); ch.setUint32(38, name.endsWith("/") ? 0x10 : 0, true); ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), nm);
+      parts.push(new Uint8Array(lh.buffer), nm, ...chunks); offset += 30 + nm.length + size;
+    }
+    function finish() {
+      const count = central.length / 2, cdSize = central.reduce((n, p) => n + p.length, 0);
+      const tail = [];
+      if (count >= 0xffff || offset >= 0xffffffff) {      // ZIP64 end records: more than 65,534 entries
+        const z = new DataView(new ArrayBuffer(56));
+        z.setUint32(0, 0x06064b50, true); z.setBigUint64(4, 44n, true); z.setUint16(12, 45, true); z.setUint16(14, 45, true);
+        z.setBigUint64(24, BigInt(count), true); z.setBigUint64(32, BigInt(count), true);
+        z.setBigUint64(40, BigInt(cdSize), true); z.setBigUint64(48, BigInt(offset), true);
+        const l = new DataView(new ArrayBuffer(20));
+        l.setUint32(0, 0x07064b50, true); l.setBigUint64(8, BigInt(offset + cdSize), true); l.setUint32(16, 1, true);
+        tail.push(new Uint8Array(z.buffer), new Uint8Array(l.buffer));
+      }
+      const e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, Math.min(count, 0xffff), true); e.setUint16(10, Math.min(count, 0xffff), true);
+      e.setUint32(12, cdSize, true); e.setUint32(16, Math.min(offset, 0xffffffff), true);
+      return new Blob([...parts, ...central, ...tail, new Uint8Array(e.buffer)], { type: "application/zip" });
+    }
+    return { add, finish };
+  }
+
   function recordHeader(type, path, size, mtime) {
+    if (path.split("/").some((s) => s === "" || s === "." || s === ".." || s.search(BAD_CHARS) >= 0))
+      fail("bad-path", "A file name cannot be stored: " + path);
     const p = enc.encode(path);
     if (p.length === 0 || p.length > 65535) fail("bad-path", "A file path is empty or too long: " + path);
     const h = new Uint8Array(3 + p.length + 16), dv = new DataView(h.buffer);
@@ -568,7 +719,7 @@ const CipherBoxCore = (() => {
     return { files, dirs, bytes };
   }
 
-  return { encrypt, decrypt, open, CipherBoxError, HEADER_LEN, MAC_LEN, TAG_LEN, CHUNK: 1 << CHUNK_LOG2 };
+  return { encrypt, decrypt, open, namer, safeSegment, crc32, zipBuilder, CipherBoxError, HEADER_LEN, MAC_LEN, TAG_LEN, CHUNK: 1 << CHUNK_LOG2 };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = CipherBoxCore;
 </script>
@@ -578,7 +729,9 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const MEM_LIMIT = 1024 * 1024 * 1024;           // limited mode keeps the result in memory
+  const MEM_LIMIT = typeof window.__cbMemLimit === "number" ? window.__cbMemLimit : 1024 * 1024 * 1024;   // limited mode keeps the result in memory
+  // A .cbox is a little bigger than what went in (tags and names), so what fits in must also come back out.
+  const BOX_LIMIT = MEM_LIMIT + Math.max(65536, Math.floor(MEM_LIMIT / 16));
   // Up to this size the result waits in memory for the Save button; above it, full mode asks where to save first.
   const HOLD_LIMIT = typeof window.__cbHoldLimit === "number" ? window.__cbHoldLimit : 256 * 1024 * 1024;   // the override is for tests
   const WORD_BITS = Math.log2(WORDS.length);
@@ -606,18 +759,6 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 120000);
   }
-  const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
-  function safeParts(path) {                      // names that cannot escape the output folder
-    const parts = path.split("/").map((seg) => {
-      if (seg === "" || seg === "." || seg === ".." || seg.includes("\\") || /[\u0000-\u001f]/.test(seg))
-        throw new CipherBoxCore.CipherBoxError("damaged", "Unsafe path inside the file: " + path);
-      seg = seg.replace(/[<>:"|?*]/g, "_").replace(/[ .]+$/, "") || "_";
-      return RESERVED.test(seg) ? "_" + seg : seg;
-    });
-    if (!parts.length) throw new CipherBoxCore.CipherBoxError("damaged", "Empty path inside the file.");
-    return parts;
-  }
-
   /* ── theme switch and tabs ─────────────────────────────────────── */
   try { if (localStorage.getItem("cipherbox-mode") === "light") document.documentElement.dataset.mode = "light"; } catch (e) {}
   $("mode").addEventListener("click", () => {
@@ -645,6 +786,14 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
       : "This browser cannot write straight to disk, so the result is held in memory until you press Save. The limit is " + fmt(MEM_LIMIT) + " in total. Use Chrome or Edge on a computer for bigger files.";
     $("argon-text").hidden = !!argon2id;
   }
+  // A hosted copy comes from a web server each time; say so, and point to the download.
+  if (/^https?:$/.test(location.protocol)) $("hosted").hidden = false;
+  let framed = true;
+  try { framed = window.top !== window.self; } catch (e) {}
+  if (framed) {                                   // a page around this one could trick you into typing a password
+    document.querySelector("main").replaceChildren(Object.assign(document.createElement("p"), { className: "note err", textContent: "Cipher Box does not run inside another page. Open it in its own tab." }));
+    return;
+  }
   if (!(window.isSecureContext && globalThis.crypto && crypto.subtle)) {
     say($("fatal"), "err", "This browser does not allow encryption on this page. Open the file in a current version of Chrome, Edge or Firefox.");
     $("enc-go").disabled = $("dec-go").disabled = true;
@@ -652,11 +801,17 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
   describeBrowser();
 
   /* ── encrypt: collecting files and folders ─────────────────────── */
+  const changedNames = [];                        // names that had to change, to tell the user
   function addItem(path, type, blob, mtime) {
-    path = path.replace(/^\/+/, "");
-    const i = items.findIndex((x) => x.path === path);
-    const it = { path, type, blob, mtime };
-    if (i >= 0) items[i] = it; else items.push(it);
+    const wanted = path.replace(/^\/+/, "");
+    path = wanted.replace(/[\\\u0000-\u001f]/g, "_");        // these cannot be stored in a .cbox
+    if (type === "dir" && items.some((x) => x.type === "dir" && x.path === path)) return;
+    const dot = path.lastIndexOf("."), cut = dot > path.lastIndexOf("/") + 1 ? dot : path.length;
+    const taken = (p) => items.some((x) => x.path === p);
+    let name = path;
+    for (let n = 2; taken(name); n++) name = path.slice(0, cut) + " (" + n + ")" + path.slice(cut);
+    if (name !== wanted) changedNames.push(name);
+    items.push({ path: name, type, blob, mtime });
   }
   function addFiles(fileList) {
     for (const f of fileList) addItem(f.webkitRelativePath || f.name, "file", f, f.lastModified);
@@ -693,6 +848,9 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     });
     if (items.length > SHOW) { const more = document.createElement("div"); more.className = "item dim"; more.textContent = "… and " + (items.length - SHOW) + " more"; frag.append(more); }
     $("enc-list").replaceChildren(frag);
+    if (!items.length) changedNames.length = 0;
+    say($("enc-renamed"), "warn", changedNames.length ? "Nothing was replaced. " + plural(changedNames.length, "name") + " clashed or used characters that cannot be stored, so it was changed: "
+      + changedNames.slice(0, 5).join(", ") + (changedNames.length > 5 ? " …" : "") : "");
     const over = (!canStream || forceMemory) && total > MEM_LIMIT;
     say($("enc-limit"), "warn", over ? "These files are " + fmt(total) + " in total. This browser is limited to " + fmt(MEM_LIMIT) + ". Remove some files, or open CipherBox in Chrome or Edge." : "");
     updateButtons();
@@ -719,9 +877,10 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
   });
 
   /* ── password box ──────────────────────────────────────────────── */
+  const GEN_WORDS = 6;
   const COMMON = /pass(word)?|qwert|asdf|letmein|welcome|admin|iloveyou|abc123|111111|12345|monkey|dragon/i;
   function strength(pw) {
-    if (pw && pw === generated) return pw.split("-").length * WORD_BITS;
+    if (pw && pw === generated) return GEN_WORDS * WORD_BITS;
     if (!pw) return 0;
     let pool = 0;
     if (/[a-z]/.test(pw)) pool += 26; if (/[A-Z]/.test(pw)) pool += 26; if (/\d/.test(pw)) pool += 10;
@@ -757,8 +916,8 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
   $("enc-pw2").addEventListener("input", updatePw);
   $("dec-pw").addEventListener("input", updateButtons);
   $("gen").addEventListener("click", () => {
-    const idx = new Uint32Array(6), out = [];
-    for (let i = 0; i < 6; i++) {                 // rejection sampling: no modulo bias
+    const idx = new Uint32Array(GEN_WORDS), out = [];
+    for (let i = 0; i < GEN_WORDS; i++) {         // rejection sampling: no modulo bias
       do crypto.getRandomValues(idx.subarray(i, i + 1)); while (idx[i] >= 4294967296 - (4294967296 % WORDS.length));
       out.push(WORDS[idx[i] % WORDS.length]);
     }
@@ -829,7 +988,7 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     if (!r.blob) { const z = zipBuilder(); for (const o of r.each) z.add(o.zipName, o.chunks, o.size, o.crc, o.mtime); r.blob = z.finish(); }
     download(r.blob, "locked files.zip");
   });
-  const encFailText = (e) => e.code === "cancelled" ? "Cancelled. Nothing was saved."
+  const encFailText = (e) => e.code === "cancelled" ? "Cancelled."
     : "Encryption failed: " + (e.code ? e.message : (e.name === "NotReadableError" ? "a file could not be read. It may have been moved or changed." : e.message || e.name));
   const PBKDF_NOTE = " Note: this browser could not run the stronger key method, so the standard one was used.";
 
@@ -850,31 +1009,31 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     await nextFrame();
     try {
       if (parent) target = await uniqueDir(parent, "CipherBox locked files");
-      const outs = []; let before = 0, kdf = "";
+      const outs = [], names = CipherBoxCore.namer(); let before = 0, kdf = "";
       for (const it of files) {
+        const place = names.place(it.path + ".cbox");
         const leaf = it.path.split("/").pop();
         let o = null;
         if (target) {
-          const sp = safeParts(it.path); let d = target.handle;
-          for (const p of sp.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
-          w = await (await d.getFileHandle(sp[sp.length - 1] + ".cbox", { create: true })).createWritable();
-        } else o = { name: leaf + ".cbox", zipName: it.path + ".cbox", chunks: [], size: 0, crc: 0xffffffff, mtime: Date.now() };
+          let d = target.handle;
+          for (const p of place.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
+          w = await (await d.getFileHandle(place[place.length - 1], { create: true })).createWritable();
+        } else o = { name: place[place.length - 1], zipName: place.join("/"), chunks: [], size: 0, crc: 0xffffffff, mtime: Date.now() };
         const sink = { write: async (u) => { if (w) return w.write(u); o.chunks.push(u); o.size += u.length; o.crc = crc32(o.crc, u); } };
         const base = before;
         const info = await CipherBoxCore.encrypt([{ path: leaf, type: "file", blob: it.blob, mtime: it.mtime }], pw, sink,
           { argon2id, signal, onProgress: (d) => progress("enc", base + d, total, it.path) });
         if (w) { await w.close(); w = null; } else { o.crc = (o.crc ^ 0xffffffff) >>> 0; outs.push(o); }
-        before += it.blob.size; kdf = info.kdf;
+        before += it.blob.size; if (kdf !== "pbkdf2") kdf = info.kdf;   // warn if any file used the fallback
       }
       if (!target) setEncResult({ each: outs, blob: null });
       say(msg, "ok", "Done. " + plural(files.length, "file") + " encrypted into " + plural(files.length, "separate locked file")
         + (target ? " in the new folder “" + target.name + "”." : ". Press Save all as .zip, or save them one at a time from the list below.")
-        + " Your original files are untouched; delete them yourself if you no longer want them." + (kdf === "pbkdf2" ? PBKDF_NOTE : ""));
+        + renamedNote(names.renamed) + " Your original files are untouched; delete them yourself if you no longer want them." + (kdf === "pbkdf2" ? PBKDF_NOTE : ""));
       items.length = 0; $("enc-pw").value = $("enc-pw2").value = ""; generated = ""; setShown("enc", false);
     } catch (e) {
-      if (w) { try { await w.abort(); } catch (e2) {} }
-      if (target) { try { await parent.removeEntry(target.name, { recursive: true }); } catch (e2) {} }   // never leave a half-written set
-      say(msg, e.code === "cancelled" ? "warn" : "err", encFailText(e));
+      const left = await discard(parent, target, w);        // never leave a half-written set
+      say(msg, e.code === "cancelled" ? "warn" : "err", encFailText(e) + left);
     }
     setBusy(false, "enc"); renderItems(); updatePw();
   }
@@ -884,11 +1043,12 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     const total = items.reduce((n, x) => n + (x.blob ? x.blob.size : 0), 0);
     say(msg, "", ""); setEncResult(null);
     if ($("enc-each").checked && items.filter((x) => x.type === "file").length > 1) return encryptEach(pw, total, msg);
-    let writable = null, parts = null;
+    let writable = null, parts = null, handle = null;
     if (canStream && !forceMemory && total > HOLD_LIMIT) {
       try {                                        // must be asked for while the click is still fresh
         const h = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: "CipherBox file", accept: { "application/octet-stream": [".cbox"] } }] });
         writable = await h.createWritable();
+        handle = h;
       } catch (e) {
         if (e.name === "AbortError") return;       // the user closed the dialog
         forceMemory = true; describeBrowser(); renderItems();
@@ -908,8 +1068,11 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
         + (info.kdf === "pbkdf2" ? PBKDF_NOTE : ""));
       items.length = 0; $("enc-pw").value = $("enc-pw2").value = ""; generated = ""; setShown("enc", false);
     } catch (e) {
-      if (writable) { try { await writable.abort(); } catch (e2) {} }
-      say(msg, e.code === "cancelled" ? "warn" : "err", encFailText(e));
+      if (writable) {
+        try { await writable.abort(); } catch (e2) {}
+        try { if (handle.remove && (await handle.getFile()).size === 0) await handle.remove(); } catch (e2) {}   // the empty file the dialog made
+      }
+      say(msg, e.code === "cancelled" ? "warn" : "err", encFailText(e) + " Nothing was saved.");
     }
     setBusy(false, "enc"); renderItems(); updatePw();
   });
@@ -924,41 +1087,27 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
   $("dec-pick").addEventListener("click", () => $("dec-file").click());
   wireDrop($("dec-drop"), (dt) => setBox(dt.files[0]));
 
-  /* zip without compression, for browsers that cannot write a folder */
-  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
-  const crc32 = (crc, u) => { for (let i = 0; i < u.length; i++) crc = CRC[(crc ^ u[i]) & 255] ^ (crc >>> 8); return crc; };
-  function zipBuilder() {
-    const parts = [], central = []; let offset = 0;
-    const te = new TextEncoder();
-    const dos = (ms) => { const d = ms > 0 ? new Date(ms) : new Date(); const y = Math.max(1980, d.getFullYear());
-      return [(d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), ((y - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate()]; };
-    function add(name, chunks, size, crc, mtime) {
-      const nm = te.encode(name), [tm, dt] = dos(mtime);
-      const lh = new DataView(new ArrayBuffer(30));
-      lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
-      lh.setUint16(10, tm, true); lh.setUint16(12, dt, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true); lh.setUint32(22, size, true);
-      lh.setUint16(26, nm.length, true); lh.setUint16(28, 0, true);
-      const ch = new DataView(new ArrayBuffer(46));
-      ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true); ch.setUint16(10, 0, true);
-      ch.setUint16(12, tm, true); ch.setUint16(14, dt, true); ch.setUint32(16, crc, true); ch.setUint32(20, size, true); ch.setUint32(24, size, true);
-      ch.setUint16(28, nm.length, true); ch.setUint32(38, name.endsWith("/") ? 0x10 : 0, true); ch.setUint32(42, offset, true);
-      central.push(new Uint8Array(ch.buffer), nm);
-      parts.push(new Uint8Array(lh.buffer), nm, ...chunks); offset += 30 + nm.length + size;
-    }
-    function finish() {
-      const count = central.length / 2, cdSize = central.reduce((n, p) => n + p.length, 0);
-      const e = new DataView(new ArrayBuffer(22));
-      e.setUint32(0, 0x06054b50, true); e.setUint16(8, count, true); e.setUint16(10, count, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
-      return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: "application/zip" });
-    }
-    return { add, finish };
+  const { crc32, zipBuilder } = CipherBoxCore;
+
+  /* Remove a folder this run created. An open writer must be aborted first or the browser refuses.
+     Returns the sentence to show the user. */
+  async function discard(parent, target, writer) {
+    if (writer) { try { await writer.abort(); } catch (e) {} }
+    if (!target) return " Nothing was saved.";
+    try { await parent.removeEntry(target.name, { recursive: true }); return " Nothing was saved."; }
+    catch (e) { return " Part of the output could not be removed: delete the folder “" + target.name + "” yourself."; }
   }
+  const renamedNote = (n) => n ? " " + plural(n, "name") + " had to change so that no file replaces another." : "";
 
   async function uniqueDir(parent, base) {
     for (let i = 0; i < 1000; i++) {
       const name = i ? base + " " + (i + 1) : base;
       try { await parent.getDirectoryHandle(name); }           // exists: try the next name
-      catch (e) { if (e.name === "NotFoundError") return { name, handle: await parent.getDirectoryHandle(name, { create: true }) }; throw e; }
+      catch (e) {
+        if (e.name === "TypeMismatchError") continue;           // a file already has that name
+        if (e.name === "NotFoundError") return { name, handle: await parent.getDirectoryHandle(name, { create: true }) };
+        throw e;
+      }
     }
     throw new Error("Too many folders with that name.");
   }
@@ -991,13 +1140,16 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
     const r = decResult; if (!r || saving) return;
     if (!r.blob) {                                   // built on the first press, then reused
       if (r.single) r.blob = new Blob(r.mem[0].chunks);
-      else { const z = zipBuilder(); for (const it of r.mem) z.add(it.name, it.chunks, it.size, it.crc, it.mtime); r.blob = z.finish(); }
+      else {
+        try { const z = zipBuilder(); for (const it of r.mem) z.add(it.name, it.chunks, it.size, it.crc, it.mtime); r.blob = z.finish(); }
+        catch (e) { return say($("dec-msg"), "err", e.message || e.name); }
+      }
     }
     download(r.blob, r.name);
   });
   $("dec-save-folder").addEventListener("click", async () => {
     const r = decResult, msg = $("dec-msg"); if (!r || saving || busy) return;
-    let parent, target = null;
+    let parent, target = null, writer = null;
     try { parent = await window.showDirectoryPicker({ mode: "readwrite" }); }
     catch (e) { if (e.name !== "AbortError") say(msg, "err", "This browser would not open the folder dialog. Use Save as .zip instead."); return; }
     saving = true; $("dec-save").disabled = $("dec-save-folder").disabled = true;
@@ -1008,14 +1160,14 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
         let d = target.handle;
         for (const p of isDir ? parts : parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
         if (isDir) continue;
-        const w = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
-        for (const c of it.chunks) await w.write(c);
-        await w.close();
+        writer = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
+        for (const c of it.chunks) await writer.write(c);
+        await writer.close(); writer = null;
       }
       say(msg, "ok", "Saved into the new folder “" + target.name + "”.");
     } catch (e) {
-      if (target) { try { await parent.removeEntry(target.name, { recursive: true }); } catch (e2) {} }
-      say(msg, "err", "Could not save to that folder: " + (e.message || e.name) + ". Nothing was left behind; try another folder or Save as .zip.");
+      const left = await discard(parent, target, writer);
+      say(msg, "err", "Could not save to that folder: " + (e.message || e.name) + "." + left + " Try another folder or Save as .zip.");
     }
     saving = false; $("dec-save").disabled = $("dec-save-folder").disabled = false;
   });
@@ -1030,14 +1182,15 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
       try { parent = await window.showDirectoryPicker({ mode: "readwrite" }); }
       catch (e) { if (e.name === "AbortError") return; forceMemory = true; describeBrowser(); }
     }
-    if (!parent && file.size > MEM_LIMIT) {
+    if (!parent && file.size > BOX_LIMIT) {
       return say(msg, "err", "This file is " + fmt(file.size) + ". This browser is limited to " + fmt(MEM_LIMIT) + ". Open CipherBox in Chrome or Edge on a computer to decrypt it.");
     }
     setBusy(true, "dec");
     $("dec-status").textContent = "Checking the password…";
     await nextFrame();
     const mem = [];                                  // limited mode: [{ name, chunks, size, crc, mtime }]
-    let out;
+    let out, writer = null;
+    const names = CipherBoxCore.namer();
     try {
       // check the password before creating anything on disk
       await CipherBoxCore.open(file, pw, { argon2id });
@@ -1045,18 +1198,18 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
         target = await uniqueDir(parent, base + " (decrypted)");
         const dirFor = async (parts) => { let d = target.handle; for (const p of parts) d = await d.getDirectoryHandle(p, { create: true }); return d; };
         out = {
-          dir: async (path) => { await dirFor(safeParts(path)); },
+          dir: async (path) => { await dirFor(names.place(path, true)); },
           file: async (path) => {
-            const parts = safeParts(path), d = await dirFor(parts.slice(0, -1));
-            const w = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
-            return { write: (u) => w.write(u.slice()), close: () => w.close() };
+            const parts = names.place(path), d = await dirFor(parts.slice(0, -1));
+            const w = writer = await (await d.getFileHandle(parts[parts.length - 1], { create: true })).createWritable();
+            return { write: (u) => w.write(u.slice()), close: async () => { await w.close(); writer = null; } };
           },
         };
       } else {
         out = {
-          dir: async (path) => { mem.push({ name: safeParts(path).join("/") + "/", chunks: [], size: 0, crc: 0, mtime: 0 }); },
+          dir: async (path) => { mem.push({ name: names.place(path, true).join("/") + "/", chunks: [], size: 0, crc: 0, mtime: 0 }); },
           file: async (path, size, mtime) => {
-            const it = { name: safeParts(path).join("/"), chunks: [], size: 0, crc: 0xffffffff, mtime };
+            const it = { name: names.place(path).join("/"), chunks: [], size: 0, crc: 0xffffffff, mtime };
             return { write: async (u) => { const c = u.slice(); it.chunks.push(c); it.size += c.length; it.crc = crc32(it.crc, c); },
                      close: async () => { it.crc = (it.crc ^ 0xffffffff) >>> 0; mem.push(it); } };
           },
@@ -1064,18 +1217,18 @@ const WORDS = "abacus abdomen abdominal abide abiding ability ablaze able abnorm
       }
       const res = await CipherBoxCore.decrypt(file, pw, out, { argon2id, signal, onProgress: (d, t) => progress("dec", d, t, "") });
       const done = "Done. " + plural(res.files, "file") + " (" + fmt(res.bytes) + ") decrypted";
-      if (parent) say(msg, "ok", done + " into the new folder “" + target.name + "”.");
+      if (parent) say(msg, "ok", done + " into the new folder “" + target.name + "”." + renamedNote(names.renamed));
       else {
         const single = mem.length === 1 && !mem[0].name.endsWith("/");
         setDecResult({ mem, base, single, name: single ? mem[0].name.split("/").pop() : base + ".zip", blob: null });
         say(msg, "ok", done + ". " + (single ? "Press Save file to keep it."
-          : (canStream && !forceMemory ? "Press Save as .zip or Save to a folder to keep them all" : "Press Save as .zip to keep them all") + ", or save single files from the list below."));
+          : (canStream && !forceMemory ? "Press Save as .zip or Save to a folder to keep them all" : "Press Save as .zip to keep them all") + ", or save single files from the list below.") + renamedNote(names.renamed));
       }
       $("dec-pw").value = ""; setShown("dec", false);
     } catch (e) {
-      if (target) { try { await parent.removeEntry(target.name, { recursive: true }); } catch (e2) {} }   // never leave half-checked files
-      say(msg, e.code === "cancelled" ? "warn" : "err", e.code === "cancelled" ? "Cancelled. Nothing was saved."
-        : e.code ? e.message : "Decryption failed: " + (e.message || e.name));
+      const left = await discard(parent, target, writer);     // never leave half-checked files
+      say(msg, e.code === "cancelled" ? "warn" : "err", (e.code === "cancelled" ? "Cancelled."
+        : e.code ? e.message : "Decryption failed: " + (e.message || e.name)) + left);
     }
     setBusy(false, "dec");
   });

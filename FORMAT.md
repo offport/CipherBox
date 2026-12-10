@@ -55,7 +55,7 @@ A reader decides that a chunk is the last one when the bytes remaining in the fi
 
 The list ends with a single `0` byte, which must be the final byte of the last chunk.
 
-Readers must reject path parts that are empty, `.` or `..`, or that contain `\` or control characters, and must never write outside the folder chosen for output.
+Writers must not store path parts that are empty, `.` or `..`, or that contain `\` or control characters. Readers must reject parts that are empty, `.` or `..`. Early writers could store `\` and control characters (legal in file names on macOS and Linux), so readers replace each with `_` and never treat it as a separator. Readers must never write outside the folder chosen for output, and must never let one entry replace another: names that clash after cleaning, or differ only in letter case, get ` (2)`, ` (3)` and so on.
 
 ## Streaming caveat
 
