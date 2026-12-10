@@ -137,6 +137,8 @@ ul.plain li::before{content:"";position:absolute;left:0;top:.75em;width:5px;heig
 ul.plain b{color:var(--ink)}
 footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6px 18px;flex-wrap:wrap}
 /* shown only on a copy served from a website */
-.hosted{border:1px solid var(--red);background:var(--red-soft);padding:18px 20px;gap:10px}
-.hosted-h{font-weight:600;font-size:16px;color:var(--red)}
+.hosted{border:1px solid var(--red);background:var(--red-soft);padding:16px 20px}
+.hosted-h{font-weight:600;font-size:15px;color:var(--red);margin-right:auto}
+.hosted>div{margin-top:14px;gap:10px}
 .hosted a.btn{text-decoration:none}
+.hosted>summary .chev{text-transform:uppercase}

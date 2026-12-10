@@ -201,9 +201,11 @@ ul.plain li::before{content:"";position:absolute;left:0;top:.75em;width:5px;heig
 ul.plain b{color:var(--ink)}
 footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6px 18px;flex-wrap:wrap}
 /* shown only on a copy served from a website */
-.hosted{border:1px solid var(--red);background:var(--red-soft);padding:18px 20px;gap:10px}
-.hosted-h{font-weight:600;font-size:16px;color:var(--red)}
+.hosted{border:1px solid var(--red);background:var(--red-soft);padding:16px 20px}
+.hosted-h{font-weight:600;font-size:15px;color:var(--red);margin-right:auto}
+.hosted>div{margin-top:14px;gap:10px}
 .hosted a.btn{text-decoration:none}
+.hosted>summary .chev{text-transform:uppercase}
 </style>
 </head>
 <body>
@@ -215,13 +217,6 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
     </div>
     <button class="mode" id="mode" type="button" aria-label="Switch between dark and light"><span>Dark</span><i></i><span>Light</span></button>
   </div>
-
-  <aside class="hosted stack" id="hosted" hidden>
-    <p class="hosted-h">Better: download this page and run it on your PC</p>
-    <p>This copy comes from a website that also hosts other pages, and it is fetched again on every visit. A downloaded copy stays the same, works with no internet and is not shared with anything else. Use it for anything sensitive.</p>
-    <div class="rowx"><a class="btn btn-primary" id="get-page" href="cipherbox.html" download="cipherbox.html">Download cipherbox.html</a><a class="btn" href="cipherbox.html.sha256" download="cipherbox.html.sha256">Its fingerprint</a></div>
-    <p class="small dim">You can still use the page right here.</p>
-  </aside>
 
   <header class="frame stack">
     <p class="tag">File encryption <span class="side">works offline · v0.1.0</span></p>
@@ -405,6 +400,15 @@ footer{font-size:12.5px;letter-spacing:.07em;color:var(--dim);display:flex;gap:6
         </ul></div>
       <div><h3>Licences</h3>
         <p>Cipher Box is released under the MIT licence. It includes hash-wasm (c) 2020 Dani Biró (MIT) and the EFF large word list by the Electronic Frontier Foundation (CC BY 3.0 US), joined into one line. The full notices are at the top of this file's source.</p></div>
+    </div>
+  </details>
+
+  <details class="frame about hosted" id="hosted" hidden>
+    <summary><span class="hosted-h">Better: download this page and run it on your PC</span><span class="chev"></span></summary>
+    <div class="stack">
+      <p>This copy comes from a website that also hosts other pages, and it is fetched again on every visit. A downloaded copy stays the same, works with no internet and is not shared with anything else. Use it for anything sensitive.</p>
+      <div class="rowx"><a class="btn btn-primary" id="get-page" href="cipherbox.html" download="cipherbox.html">Download cipherbox.html</a><a class="btn" href="cipherbox.html.sha256" download="cipherbox.html.sha256">Its fingerprint</a></div>
+      <p class="small dim">You can still use the page right here.</p>
     </div>
   </details>
 
