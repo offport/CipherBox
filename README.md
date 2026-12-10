@@ -1,16 +1,16 @@
-<img src="docs/logo.svg" width="96" alt="CipherBox logo">
+<img src="docs/logo.svg" width="96" alt="Cipher Box logo">
 
-# CipherBox
+# Cipher Box
 
 Lock files and folders with a password, in your browser, offline.
 
 ![Your files and a password go in, one locked file comes out, and nothing leaves this computer](docs/overview.svg)
 
-CipherBox is **one file**: `cipherbox.html`. There is nothing to install. Its security policy blocks the page from fetching or sending data, and your files and password are processed only inside your browser.
+Cipher Box is **one file**: `cipherbox.html`. There is nothing to install. Its security policy blocks the page from fetching or sending data, and your files and password are processed only inside your browser.
 
 **For anything sensitive, download `cipherbox.html` and open it from your computer.** A copy served from a website (such as GitHub Pages) is fetched again on each visit, you cannot check its fingerprint while it runs, and it shares its web address with other pages published there, which could reach it. Use a hosted copy to try the tool.
 
-![CipherBox in dark mode with three files chosen and a generated password, ready to encrypt](docs/encrypt-dark.png)
+![Cipher Box in dark mode with three files chosen and a generated password, ready to encrypt](docs/encrypt-dark.png)
 
 ## How to use it
 
@@ -86,7 +86,7 @@ node tests/browser.js                 # the page itself, opened from disk in Chr
 
 ## About
 
-The page has an **About CipherBox** section at the bottom. Open it for the technical details: what the tool is, why it is useful, when to use it and when not to, how it works, and its limits.
+The page has an **About Cipher Box** section at the bottom. Open it for the technical details: what the tool is, why it is useful, when to use it and when not to, how it works, and its limits.
 
 ## Credits
 
